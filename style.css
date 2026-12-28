@@ -277,3 +277,60 @@ article:not([inert]) .side,dialog[open],.grid{animation:appear .2s ease-out}
 @keyframes confirmDig{from{box-shadow:inset 0 0 0 1px #ff4d6a88,0 0 20px #ff34501f}}
 @keyframes sourceIn{from{color:#ff9aaa}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;transform:none!important}}
+
+.suggest{min-height:54px;display:flex;align-items:center;margin-top:12px;color:var(--muted);font-size:13px;grid-column:1/-1}
+.thread{display:flex;width:100%;padding:4px 8px 4px 4px;gap:10px;text-align:left;border-radius:12px;background:#212121}
+.thread img{width:78px;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.threadText{min-width:0;flex:1}
+.threadText>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.threadText small{font-size:12px;color:#ff9eae;margin-bottom:3px}
+.threadText strong{font-size:14px;color:white}
+.chevron{font-size:24px;color:#eee}
+.thread:hover,.thread:focus-visible{background:#303030}
+.suggest+.pivot{margin-top:8px}
+@media(min-width:851px){
+ .wide .screen{max-height:clamp(200px,calc(100dvh - 410px),70dvh)}
+ .wide .suggest{margin-top:6px}
+ #feed:not(.wide) article{min-height:490px}
+}
+@media(max-width:850px){
+ .suggest{margin:3px 0;min-height:46px}
+ .thread{padding:3px 7px 3px 3px;gap:7px}
+ .thread img{width:68px}
+ .suggest+.pivot{margin-top:2px}
+ #feed:not(.wide) article{min-height:466px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #feed:not(.wide) article{min-height:306px}
+ .side h1{margin:0;-webkit-line-clamp:1}
+ .wide .queue{grid-row:2}
+}
+
+.startDig,.recover{background:#292929;color:#ffabb7;min-height:44px;font-weight:700;border-radius:12px}
+.startDig{width:100%;justify-content:space-between;padding:10px 14px}
+.startDig:hover,.recover:hover{background:#40262b}
+.suggest{gap:8px;justify-content:space-between}
+.suggest>span{min-width:0;overflow-wrap:anywhere}
+.recover{flex:none;font-size:13px;padding:6px 10px}
+#feed.journey{scroll-snap-type:none}
+@media(min-width:851px) and (min-height:541px){
+ #feed.journey.wide article{grid-template-columns:minmax(0,1fr);max-width:1120px}
+}
+
+
+@media(max-width:640px) and (max-height:700px) and (orientation:portrait){
+ #feed:not(.wide) article{min-height:436px;gap:3px;padding-bottom:4px}
+ .side h1{-webkit-line-clamp:1;font-size:16px;margin:0 0 2px}
+ .meta a{padding:0}
+ .suggest{margin:1px 0}
+ .details button{min-height:32px}
+}
+
+/* Two curated duration-short videos have landscape frames. Preserve snap height. */
+@media(min-width:851px){
+ #feed:not(.wide) article.landscapeClip{max-width:1440px;grid-template-columns:minmax(0,1fr) minmax(320px,360px)}
+ article.landscapeClip .screen{width:100%;height:auto;max-height:100%;aspect-ratio:16/9}
+}
+@media(max-width:850px) and (orientation:portrait){
+ article.landscapeClip .screen{width:100%;max-width:660px;flex:0 1 auto;aspect-ratio:16/9}
+}

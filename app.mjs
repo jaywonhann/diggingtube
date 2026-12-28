@@ -1,5 +1,5 @@
 import { apiKey } from "./config.mjs";
-import { youtube, videoId, fallback, validId } from "./core.mjs";
+import { specificEnough, subject, bridge, continuation, journey, youtube, videoId, fallback, validId } from "./core.mjs";
 const $ = id => document.getElementById(id);
 const enabled = Boolean(apiKey.trim()), api = youtube(apiKey);
 const feed = $("feed"), term = $("term");
@@ -42,8 +42,8 @@ coffee.setAttribute("aria-label", "Ko-fi 후원 페이지 열기 (새 탭)");
 coffee.onclick = () => window.open("https://ko-fi.com/diggingtube", "_blank", "noopener,noreferrer");
 coffee.disabled = false;
 $("scope").textContent = enabled
-  ? "홈은 직접 고른 NASA 예시예요. 주제 검색과 디깅은 YouTube에서 제목이나 키워드로 찾습니다."
-  : "현재는 NASA 예시 모음 안에서만 검색하고 디깅해요. 다른 영상도 YouTube 링크를 입력하면 볼 수 있어요.";
+  ? "홈은 직접 고른 우주 영상 예시예요. 주제 검색과 디깅은 YouTube에서 제목이나 키워드로 찾습니다."
+  : "현재는 우주 영상 예시 모음 안에서만 검색하고 디깅해요. 다른 영상도 YouTube 링크를 입력하면 볼 수 있어요.";
 $("help").onclick = () => $("tips").showModal();
 $("close").onclick = () => $("tips").close();
 term.placeholder = enabled ? "YouTube 검색 또는 링크" : "예시 검색 (달, 태양) 또는 YouTube 링크";
@@ -52,9 +52,9 @@ term.placeholder = enabled ? "YouTube 검색 또는 링크" : "예시 검색 (�
 const library = [
 
   ["TB64fBRlqK8","달에도 햇빛 자국이 남을까?","달"],
-  ["3R7bIUov1nA","태양 폭발을 포착한 순간","태양"],
+  ["3R7bIUov1nA","태양 플레어를 포착한 순간","태양"],
   ["2LS180A0Q_E","태양이 혜성의 꼬리를 끊는 순간","태양"],
-  ["6RdAf06UnCg","개기월식은 어떻게 일어날까?","달"],
+  ["6RdAf06UnCg","3월 3일 개기월식의 원리","달"],
   ["RR2SlWUuH8s","처음 마주한 태양의 극지방","태양"],
   ["KBPc_zyJICE","아르테미스와 달의 남극 탐사","달"],
   ["1iC5hbDArXw","태양이 스스로를 재활용하는 방법","태양"],
@@ -64,13 +64,33 @@ const library = [
   ["l3QQQu7QLoM","태양의 10년을 한 시간에","태양","long"],
   ["2iSZMv64wuU","NASA와 함께하는 달 여행","달","long"]
 ].map(([id,title,topic,mode="short"])=>({id,title,topic,mode,channel:"NASA Goddard",example:true}));
+// Narrow editorial labels for the twelve captions, separate from Home filters.
+const subjects=["달 햇빛","태양 플레어","혜성 꼬리","월식","태양 극지방","아르테미스 남극",
+  "태양 재활용","달 궤적","태양 열핵","달 표면","태양 10년","달 여행"];
+library.forEach((v,i)=>v.subject=subjects[i]);
+// Fixed editorial sequences. Only exact example IDs can enter these paths.
+library.push(
+  {id:"VW2xRR75lKE",title:"월식 때 달이 붉어지는 이유",channel:"National Geographic",topic:"달",subject:"월식",mode:"short",example:true},
+  {id:"vGIaEIICIcs",title:"망원경으로 본 개기월식 · NASA Science Live",channel:"NASA",topic:"달",subject:"월식",mode:"long",example:true},
+  {id:"EFlye7Z8RPQ",title:"태양 플레어는 왜 일어날까?",channel:"NASA Goddard",topic:"태양",subject:"태양 플레어",mode:"short",example:true},
+  {id:"TWjtYSRlOUI",title:"태양 플레어와 코로나 질량 방출의 차이",channel:"NASA Goddard",topic:"태양",subject:"태양 플레어",mode:"short",example:true}
+);
+const landscapeClips=new Set(["VW2xRR75lKE","TWjtYSRlOUI"]);
+const paths=[
+  ["6RdAf06UnCg","VW2xRR75lKE","vGIaEIICIcs"],
+  ["3R7bIUov1nA","EFlye7Z8RPQ","TWjtYSRlOUI"]
+];
+const pathFor=v=>paths.find(path=>path.includes(v.id));
 const starter = mode => ({mode,items:library.filter(v=>v.mode===mode),index:0,examples:true});
 let pendingMode, pendingSeed;
 let state = {view:"home",mode:"short",items:[]}, revision = 0, mount = 0, active, instance, timer, attempt;
 const trail = [];
 const current = () => state.items[state.index];
-const keyword = v => v.topic ?? (v.title.replace(/#[^\s]+|\[[^\]]*\]|\([^)]*\)/g," ").trim() ||
-  v.title.replaceAll("#","").trim()).split(/\s+/).slice(0,5).join(" ").slice(0,90);
+function keyword(v) {
+  const root=state.root || subject(v,state.q);
+  const detail=state.root && bridge(v,root,state.seen);
+  return [...root,...(detail?[detail]:[])].join(" ");
+}
 const browse=$("browse");
 const storeKey="diggingtube.library.v1:"+location.pathname.replace(/index\.html$/,"");
 let local={saved:[],recent:[]}, temporary=false, toastTimer;
@@ -100,7 +120,7 @@ function persist() {
   }
 }
 function entry(v) {
-  return {id:v.id,title:v.title,channel:v.channel,mode:v.mode,topic:v.topic,
+  return {id:v.id,title:v.title,channel:v.channel,mode:v.mode,topic:v.topic,subject:v.subject,example:v.example,
     until:v.example || library.some(x=>x.id===v.id)?Number.MAX_SAFE_INTEGER:v.until || Date.now()+28*86400000};
 }
 function record(v) {
@@ -157,7 +177,7 @@ function tile(v,items,portrait=false) {
   const art=element("span","artwork");
   art.append(thumb(v,portrait));
   const label=element("span","cardText");
-  label.append(element("strong","",v.title),element("small","",v.channel||"YouTube"));
+  label.append(element("strong","",v.title),element("small","",(v.channel||"YouTube")+(!enabled && pathFor(v)?.[0]===v.id?" · 3편 디깅":"")));
   open.append(art,label);
   open.onclick=()=>{
     const group=items.filter(x=>x.mode===v.mode);
@@ -221,7 +241,7 @@ function renderBrowse() {
   const topic=state.filter;
   const visible=list.filter(v=>!topic||topic==="전체"||v.topic===topic||
     (topic==="짧은 영상"&&v.mode==="short")||(topic==="긴 영상"&&v.mode==="long"));
-  const title=element("h1","sectionTitle",home?"NASA 우주 탐험":state.view==="recent"?"최근 열어 본 영상":"저장한 영상");
+  const title=element("h1","sectionTitle",home?"우주 탐험":state.view==="recent"?"최근 열어 본 영상":"저장한 영상");
   title.append(element("small","",home?"직접 고른 예시":temporary?"이 탭에서만":"이 브라우저에만 저장"));
   browse.append(title);
   if(state.view==="recent" && list.length) {
@@ -270,6 +290,13 @@ function decode(text) {
 }
 function clear() {
   revision++;
+  clearTimeout(previewTimer);
+  const loading=active?.querySelector(".suggest");
+  if(loading?.textContent.includes("찾고 있어요…")) {
+    loading.textContent="디깅으로 다른 영상을 찾아보세요.";
+    advance=null;
+    active.querySelector(".down").disabled=true;
+  }
   active?.querySelector(".actions [aria-busy]")?.removeAttribute("aria-busy");
   $("feedback").hidden = true;
   $("feedback").classList.remove("loading");
@@ -277,6 +304,7 @@ function clear() {
   attempt = null;
 }
 function notify(text,q="",retry=null,loading=false) {
+  $("retry").textContent="다시 시도";
   $("feedback").hidden = false;
   $("feedback").classList.toggle("loading",loading);
   $("message").textContent = text;
@@ -300,6 +328,7 @@ $("dismiss").onclick = () => {
   clear();
   pendingMode=pendingSeed=null;
   term.value=state.q || "";
+  if(inDig() && active) suggest();
   (state.view?browse:feed).focus();
 };
 term.oninput = clear;
@@ -351,10 +380,10 @@ document.addEventListener("visibilitychange",()=>{
 function heading() {
   $("back").hidden = !trail.length;
   $("context").hidden = !state.q;
-  $("context").textContent = state.q ? (state.seed ? "디깅 · " : "검색 · ")+state.q+" ✎" : "";
+  $("context").textContent = state.q ? (inDig() ? "디깅 · " : "검색 · ")+state.q+" ✎" : "";
   $("context").title = state.seed || state.q || "";
-  $("count").textContent = (state.index+1)+" / "+state.items.length;
-  $("count").setAttribute("aria-label",state.items.length+"개 중 "+(state.index+1)+"번째 영상");
+  $("count").textContent = inDig() ? "디깅 "+(state.depth||1) : (state.index+1)+" / "+state.items.length;
+  $("count").setAttribute("aria-label",inDig()?$("count").textContent:state.items.length+"개 중 "+(state.index+1)+"번째 영상");
   $("shorts").setAttribute("aria-pressed",state.mode==="short");
   $("longs").setAttribute("aria-pressed",state.mode==="long");
 }
@@ -368,6 +397,7 @@ function update(article,v) {
 function slide(v,i) {
   const article = $("slide").content.firstElementChild.cloneNode(true);
   const el = selector => article.querySelector(selector);
+  article.classList.toggle("landscapeClip",landscapeClips.has(v.id));
   article.inert = true;
   decorate(article);
   syncSave(el(".save"),v);
@@ -384,7 +414,7 @@ function slide(v,i) {
       const q = keyword(v);
       if (!q) {
         refine("",mode);
-        notify("주제를 입력한 뒤 검색하세요. 링크 영상은 제목을 자동으로 가져올 수 없어요.");
+        notify("주제를 입력한 뒤 검색하세요. 제목만으로는 주제를 확인하기 어려워요.");
         return;
       }
       discover(q,mode,v);
@@ -395,7 +425,7 @@ function slide(v,i) {
   el(".down").onclick = () => step(1);
   const last = i===state.items.length-1;
   el(".down").disabled = last && !state.next;
-  if (last && state.next) {
+  if (last && state.next && !inDig()) {
     el(".down").textContent = "더 보기";
     el(".down").setAttribute("aria-label","다음 검색 결과 더 보기");
   }
@@ -420,6 +450,10 @@ function slide(v,i) {
     el(".source").textContent += " · "+state.seed;
     el(".source").title = state.seed;
   }
+  if(v.reason) el(".source").textContent=v.reason+" · "+state.seed;
+  const slot=element("div","suggest");
+  slot.setAttribute("role","status");
+  el(".pivot").before(slot);
   return article;
 }
 function activate(i) {
@@ -435,9 +469,14 @@ function activate(i) {
   heading();
   syncSave(article.querySelector(".save"),current());
   record(current());
+  state.seen ??= [];
+  const old=state.seen.findIndex(x=>x.id===current().id);
+  if(old>=0) state.seen.splice(old,1);
+  state.seen.push(current());
+  suggest();
   embed(article,current());
   $("live").textContent = (state.seed ? state.q+" 디깅, " : "")+
-    (state.mode==="short"?"짧은 영상":"긴 영상")+" "+(i+1)+" / "+state.items.length+", "+current().title;
+    (state.mode==="short"?"짧은 영상":"긴 영상")+" "+(inDig()?$("count").textContent:(i+1)+" / "+state.items.length)+", "+current().title;
   pendingMode=pendingSeed=null;
   if (hadFocus) feed.focus({preventScroll:true});
 }
@@ -457,6 +496,9 @@ function show(next,remember=true,focus=true) {
   active=null;
   pendingMode=pendingSeed=null;
   state = next;
+  advance=null;
+  swipe=null;
+  feed.classList.toggle("journey",inDig());
   term.value = state.q || "";
   browse.hidden=!state.view;
   feed.hidden=Boolean(state.view);
@@ -492,6 +534,11 @@ function go(i) {
   activate(i);
 }
 function step(delta) {
+  if(inDig()) {
+    if(delta<0) $("back").click();
+    else if($("feedback").hidden) advance?.();
+    return;
+  }
   const target = state.index+delta;
   if (target===state.items.length && state.next && !$("feedback").classList.contains("loading")) discover(state.q,state.mode,null,true);
   else go(target);
@@ -533,14 +580,14 @@ document.addEventListener("keydown",event=>{
   if (event.key==="Escape" && !$("feedback").hidden) { $("dismiss").click(); return; }
   if (event.target===term) return;
   if (event.key==="/") { event.preventDefault(); term.focus();term.select();return; }
-  if (state.view || state.mode==="long" && event.key.startsWith("Page")) return;
+  if (state.view || !inDig() && state.mode==="long" && event.key.startsWith("Page")) return;
   if (["ArrowUp","ArrowDown","PageUp","PageDown"].includes(event.key)) {
     event.preventDefault();
     step(event.key.endsWith("Up")?-1:1);
   }
 
 });
-async function discover(q,mode,seed=null,more=false,exclude=seed?.id,origin=seed?.title) {
+async function discover(q,mode,seed=null,more=false,exclude=seed?.id,origin=seed?.title,token) {
   const trigger=seed && active?.querySelector(mode==="short"?".digShort":".digLong");
   if (trigger?.hasAttribute("aria-busy") && term.value===q) return;
   clear();
@@ -548,7 +595,7 @@ async function discover(q,mode,seed=null,more=false,exclude=seed?.id,origin=seed
   term.value = q;
   pendingMode=mode;
   pendingSeed=seed;
-  const retry = () => discover(q,mode,seed,more,exclude,origin);
+  const retry = () => discover(q,mode,seed,more,exclude,origin,token);
   const source = more ? state.seed : origin;
   const omit = more ? state.exclude : exclude;
   let items, next;
@@ -560,13 +607,10 @@ async function discover(q,mode,seed=null,more=false,exclude=seed?.id,origin=seed
     trigger?.setAttribute("aria-busy","true");
     notify((mode==="short"?"짧은 영상":"긴 영상")+"을 찾고 있어요…",q,null,true);
     try {
-      const page=await api.page(q,mode,omit,more ? state.next : undefined);
-      if (ticket!==revision) return;
+      const page=await lookup(q,mode,more ? state.next : token);
+      if(ticket!==revision) return;
       trigger?.removeAttribute("aria-busy");
-      const seen=new Set(more ? state.items.map(v=>v.id) : []);
-      items=page.items.filter(row=>row.snippet?.title && !seen.has(row.id.videoId))
-        .map(({id,snippet})=>({id:id.videoId,title:decode(snippet.title),channel:snippet.channelTitle,
-          thumb:snippet.thumbnails?.medium?.url,mode}));
+      items=page.items.filter(v=>v.id!==omit);
       next=page.next;
     } catch(error) {
       if (ticket===revision) {
@@ -576,6 +620,13 @@ async function discover(q,mode,seed=null,more=false,exclude=seed?.id,origin=seed
       return;
     }
   }
+  const seen=source && !inDig() ? [current()] : state.seen || [];
+  const root=more ? state.root : source ? (state.root && (!seed || q===keyword(seed)) ? state.root :
+    seed && q===keyword(seed) ? subject(seed,state.q) : subject({title:q})) : undefined;
+  if(source) {
+    const prior=more ? [...state.items,...seen] : seen;
+    items=journey(items,root,prior);
+  } else if(more) items=items.filter(v=>!state.items.some(old=>old.id===v.id));
   if (!items.length) {
     if (more) {
       state.next=next;
@@ -586,7 +637,12 @@ async function discover(q,mode,seed=null,more=false,exclude=seed?.id,origin=seed
         active.querySelector("small").textContent=next?"다음 검색 결과":"피드 끝";
       }
     }
-    notify(!enabled ? "예시 모음에 일치하는 영상이 없어요. 달 또는 태양을 검색해 보세요." :
+    if(!more && source && next && next!==token) {
+      notify("이 페이지에는 새 단서가 없어요.",q,()=>discover(q,mode,seed,false,exclude,origin,next));
+      $("retry").textContent="다음 페이지";
+      return;
+    }
+    notify(source ? "겹치지 않는 단서가 부족해요. 주제나 길이를 바꿔 보세요." : !enabled ? "예시 모음에 일치하는 영상이 없어요. 달 또는 태양을 검색해 보세요." :
       more ? "이 페이지에 새 영상이 없어요." : "검색 결과가 없어요. 더 짧은 검색어나 다른 길이를 선택하세요.",q);
     return;
   }
@@ -595,8 +651,9 @@ async function discover(q,mode,seed=null,more=false,exclude=seed?.id,origin=seed
     show({...state,items:[...state.items,...items],index,next},false);
     if(state.view) browse.querySelectorAll(".open")[index]?.focus();
   } else {
-    show({view:source?undefined:"results",items,index:0,q,mode,seed:source,exclude:omit,next});
-    if (source) active.classList.add("dug");
+    if(source) openStep(items,q,mode,root,seen,source,omit,next);
+    else show({view:"results",items,index:0,q,mode,next});
+
   }
 }
 async function openVideo(id,shortLink=false) {
@@ -612,6 +669,7 @@ async function openVideo(id,shortLink=false) {
     if (!data?.snippet?.title) throw Error("영상 제목을 찾지 못했어요. 주제를 직접 검색하세요.");
     video.title=data.snippet.title;
     video.channel=data.snippet.channelTitle;
+    video.description=data.snippet.description;
     delete video.topic;
     update(active,video);
     record(video);
@@ -621,6 +679,7 @@ async function openVideo(id,shortLink=false) {
     }
     syncSave(active.querySelector(".save"),video);
     clear();
+    suggest();
     if (data.status?.embeddable===false) notify("외부 재생이 제한된 영상이에요. YouTube에서 확인하세요.");
   } catch(error) {
     if (ticket===revision) notify(friendly(error),"",()=>openVideo(id,shortLink));
@@ -645,14 +704,196 @@ $("movies").onclick=()=>show(starter("long"));
 $("recent").onclick=()=>openBrowse("recent");
 $("saved").onclick=()=>openBrowse("saved");
 function changeMode(mode) {
-  if (state.q) discover(state.q,mode,null,false,state.exclude,state.seed);
+  if (state.started) discover(keyword(current()),mode,current());
+  else if (state.q) discover(state.q,mode,null,false,state.exclude,state.seed);
   else show(starter(mode));
 }
 $("shorts").onclick=()=>changeMode("short");
 $("longs").onclick=()=>changeMode("long");
+// Cache shared by automatic previews and explicit Dig. No credentials or
+// descriptions are written to storage. A failed request remains retryable.
+const pages=new Map();
+let automatic=0, stopped=false, previewTimer;
+function lookup(q,mode,token) {
+  const key=JSON.stringify([q,mode,token]);
+  if(pages.has(key)) return pages.get(key);
+  const task=api.page(q,mode,null,token).then(page=>({
+    next:page.next,
+    items:page.items.filter(row=>row.snippet?.title).map(({id,snippet})=>({
+      id:id.videoId,title:decode(snippet.title),description:decode(snippet.description||""),
+      channel:snippet.channelTitle,thumb:snippet.thumbnails?.medium?.url,mode
+    }))
+  })).catch(error=>{
+    pages.delete(key);
+    if(/한도|거부/.test(error.message)) stopped=true;
+    throw error;
+  });
+  pages.set(key,task);
+  if(pages.size>24) pages.delete(pages.keys().next().value);
+  return task;
+}
+
+
+// A Dig screen owns exactly one player. Only the ranked continuation
+// can advance it. Ordinary browse screens keep their native snap list.
+let advance, swipe, wheelUntil=0;
+function inDig() { return Boolean(state.seed || state.direct || state.started); }
+function openStep(items,q,mode,root,seen,seed,exclude,next) {
+  show({items:[items[0]],pool:items.slice(1),index:0,mode,q,root,seen,seed,exclude,next,
+    depth:(state.depth||1)+1});
+  active.classList.add("dug");
+}
+function begin() {
+  const v=current();
+  clear();
+  trail.push(state);
+  if(trail.length>60) trail.shift();
+  state={started:true,items:[v],index:0,mode:v.mode,seen:[v],root:subject(v,state.q),
+    pool:state.items,q:keyword(v),depth:1};
+  // Moving an iframe in the DOM reloads it. Remove only its siblings.
+  for(const row of [...feed.children]) if(row!==active) row.remove();
+  active.querySelector(".queue").hidden=true;
+  feed.scrollTop=0;
+  pendingMode=pendingSeed=null;
+  feed.classList.add("journey");
+  term.value=state.q;
+  heading();
+  update(active,v);
+  suggest();
+  feed.focus({preventScroll:true});
+}
+function suggest() {
+  const v=current(), slot=active.querySelector(".suggest"), here=active;
+  if(!inDig()) {
+    const start=element("button","startDig",!enabled && pathFor(v)?.[0]===v.id?"직접 고른 3편 디깅 시작 →":"이 영상부터 디깅 시작 →");
+    start.onclick=begin;
+    slot.replaceChildren(start);
+    return;
+  }
+  const root=state.root || subject(v,state.q), seen=state.seen;
+  if(state.direct && !state.root && root.length) state.root=root;
+  const q=keyword(v), down=here.querySelector(".down");
+  here.querySelector(".up").disabled=!trail.length;
+  here.querySelector(".move small").textContent="디깅 · 위로 쓸거나 ↓";
+  const note=(text,action,label)=>{
+    advance=action;
+    down.disabled=!action;
+    down.setAttribute("aria-label",label||"다음 단서 없음");
+    slot.replaceChildren(element("span","",text));
+    if(action) {
+      const button=element("button","recover",label);
+      button.onclick=action;
+      slot.append(button);
+    }
+  };
+  const stop=text=>{
+    note(text,()=>refine(q,state.mode,v),"주제 수정");
+    advance=null;
+    down.disabled=true;
+    down.setAttribute("aria-label","이어 갈 단서 없음");
+  };
+  if(!root.length) return stop("제목만으로는 주제가 불분명해요.");
+  if(!specificEnough(root)) return stop("‘"+q+"’만으로는 모호해요. 단어를 더해 주세요.");
+  const offer=(pool,query,token,editorial=false)=>{
+    const choices=editorial ? pool : continuation(pool,root,seen);
+    const pick=choices[0];
+    if(!pick) return false;
+    const type=pick.mode==="short"?"짧은 영상":"긴 영상";
+    const button=element("button","thread");
+    const copy=element("span","threadText");
+    copy.append(element("small","","다음 ↓ "+type+" · "+pick.reason),element("strong","",pick.title));
+    button.append(thumb(pick),copy,element("span","chevron","›"));
+    button.title=pick.title+" · "+pick.reason;
+    down.disabled=false;
+    down.setAttribute("aria-label","다음 디깅 · "+type+" · "+pick.title);
+    advance=button.onclick=()=>{
+      if(here!==active) return;
+      openStep([pick,...pool.filter(x=>x.id!==pick.id && x.mode===pick.mode)],
+        query,pick.mode,root,seen,v.title,v.id,token);
+    };
+    slot.replaceChildren(button);
+    return true;
+  };
+  const path=!enabled && pathFor(v);
+  if(path && root.length===v.subject.split(" ").length && root.every(t=>v.subject.split(" ").includes(t))) {
+    const index=path.indexOf(v.id)+1;
+    const next=library.find(x=>x.id===path[index]);
+    if(next && !seen.some(x=>x.id===next.id)) {
+      offer([{...next,reason:"직접 고른 순서 "+(index+1)+"/"+path.length}],q,undefined,true);
+      return;
+    }
+    return stop("직접 고른 ‘"+v.subject+"’ 경로가 끝났어요.");
+  }
+  const pool=state.pool||[];
+  const tryLong=enabled && !stopped && automatic<4 && v.mode==="short" &&
+    seen.at(-2)?.mode==="short" && !state.next && !continuation(pool,root,seen)[0]?.focus;
+  if(!tryLong && offer(pool,state.q||q,state.next)) return;
+  if(!enabled) {
+    if(!offer(library,q)) {
+      const topic=library.find(x=>x.id===v.id)?.topic;
+      stop("예시에 ‘"+root.join(" ")+"’을 이어 갈 단서가 없어요.");
+      if(topic) {
+        const browseTopic=slot.querySelector("button");
+        browseTopic.textContent=topic+" 둘러보기";
+        browseTopic.onclick=()=>show({view:"home",filter:topic,items:[],mode:"short"});
+      }
+    }
+    return;
+  }
+  const mode=v.mode==="short"?"long":"short";
+  const valid=ticket=>ticket===revision && here===active;
+  const load=async(query,length,token,auto=false,alternate=false)=>{
+    if(here!==active) return;
+    const ticket=revision;
+    if(auto && document.hidden) return note("자동 탐색 일시 정지",()=>load(query,length,token),"계속 찾기");
+    const cached=pages.has(JSON.stringify([query,length,token]));
+    if(auto && !cached) {
+      if(stopped || automatic>=4) return note("자동 탐색을 쉬고 있어요.",()=>load(query,length,token),"직접 찾기");
+      automatic++;
+    }
+    note("‘"+root.join(" ")+"’ 다음 단서를 찾고 있어요…");
+    try {
+      const page=await lookup(query,length,token);
+      if(!valid(ticket) || offer(page.items,query,page.next)) return;
+      if(tryLong && offer(pool,state.q||q,state.next)) return;
+      if(alternate && !page.next && !token && automatic<4 && !stopped)
+        return load(query,v.mode,undefined,true);
+      if(page.next && page.next!==token)
+        return note("이번 목록에 이어 갈 단서가 없어요.",()=>load(query,length,page.next),"다음 페이지");
+      stop("주제를 이어 갈 근거가 부족해요.");
+    } catch(error) {
+      if(valid(ticket) && tryLong && offer(pool,state.q||q,state.next)) return;
+      if(valid(ticket)) note(friendly(error),()=>load(query,length,token),"다시 시도");
+    }
+  };
+  if(state.next) {
+    note("현재 목록에 새 단서가 없어요.",()=>{clearTimeout(previewTimer);load(state.q,state.mode,state.next);},"다음 페이지");
+    previewTimer=setTimeout(()=>load(state.q,state.mode,state.next,true),1200);
+    return;
+  }
+  note("‘"+root.join(" ")+"’ 다음 단서를 찾고 있어요…",()=>{clearTimeout(previewTimer);load(q,mode);},"지금 찾기");
+  previewTimer=setTimeout(()=>load(q,mode,undefined,true,true),1200);
+}
+feed.addEventListener("touchstart",e=>{
+  const point=e.touches[0];
+  swipe=inDig() && e.touches.length===1 ? {x:point.clientX,y:point.clientY,
+    top:feed.scrollTop<=1,bottom:feed.scrollTop+feed.clientHeight>=feed.scrollHeight-2} : null;
+},{passive:true});
+feed.addEventListener("touchcancel",()=>swipe=null);
+feed.addEventListener("touchend",e=>{
+  const start=swipe, end=e.changedTouches[0];
+  swipe=null;
+  if(!start || !end || !inDig()) return;
+  const dy=start.y-end.clientY;
+  if(Math.abs(dy)<52 || Math.abs(dy)<Math.abs(start.x-end.clientX)*1.4) return;
+  if(dy>0?start.bottom:start.top) step(dy>0?1:-1);
+},{passive:true});
+feed.addEventListener("wheel",e=>{
+  if(!inDig() || e.ctrlKey || Math.abs(e.deltaY)<12) return;
+  const now=performance.now(), locked=now<wheelUntil;
+  wheelUntil=now+320;
+  if(locked) return;
+  if(e.deltaY>0 ? feed.scrollTop+feed.clientHeight>=feed.scrollHeight-2 : feed.scrollTop<=1)
+    step(e.deltaY>0?1:-1);
+},{passive:true});
 show(state,false,false);
-
-
-
-
-
