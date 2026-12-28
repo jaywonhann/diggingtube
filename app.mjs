@@ -1,14 +1,14 @@
-import { apiKey, checkoutUrl } from "./config.mjs";
-import { youtube, videoId, fallback, checkout } from "./core.mjs";
+import { apiKey } from "./config.mjs";
+import { youtube, videoId, fallback } from "./core.mjs";
 const $ = id => document.getElementById(id);
 const enabled = Boolean(apiKey.trim()), api = youtube(apiKey);
 const feed = $("feed"), term = $("term");
-const payment = checkout(checkoutUrl);
-if (payment) {
-  $("coffee").disabled = false;
-  $("coffee").querySelector("small").remove();
-  $("coffee").onclick = () => window.open(payment,"_blank","noopener,noreferrer");
-}
+const coffee = $("coffee");
+coffee.replaceChildren(coffee.querySelector("svg"), "Ko-fi 후원 ↗");
+coffee.title = "Ko-fi 후원 페이지 열기 (새 탭) · 기본 1회 US$3, 수량 변경 가능";
+coffee.setAttribute("aria-label", "Ko-fi 후원 페이지 열기 (새 탭)");
+coffee.onclick = () => window.open("https://ko-fi.com/diggingtube", "_blank", "noopener,noreferrer");
+coffee.disabled = false;
 $("scope").textContent = enabled
   ? "홈은 직접 고른 NASA 예시예요. 주제 검색과 디깅은 YouTube에서 제목이나 키워드로 찾습니다."
   : "현재는 NASA 예시 모음 안에서만 검색하고 디깅해요. 다른 영상도 YouTube 링크를 입력하면 볼 수 있어요.";
