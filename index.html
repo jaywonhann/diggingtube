@@ -7,46 +7,47 @@
 <link rel="stylesheet" href="style.css">
 <header>
 <a href="./" class="brand"><svg viewBox="0 0 44 44" width="33" aria-hidden="true"><rect x="2" y="5" width="39" height="33" rx="11" fill="#f4d3a1" transform="rotate(-8 22 22)"/><path fill="#17151b" d="M16 13Q16 11 18 12L31 19Q33 20 31 22L19 31Q17 32 17 30Z"/></svg>DiggingTube</a>
-<nav><button id="help" aria-haspopup="dialog">사용법</button><button id="coffee" disabled><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9h14v6q0 5-5 5H8q-5 0-5-5zM17 10h2a3 3 0 0 1 0 6h-2M6 3v2m4-3v3m4-2v2"/></svg>커피 한 잔 $3 <small>준비 중</small></button>
+<form id="search" role="search"><input type="search" id="term" aria-label="영상 검색 또는 YouTube 링크" placeholder="주제 검색 또는 YouTube 링크" maxlength="500" autocomplete="off" required>
+<button aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg></button></form>
+<nav><button id="help" aria-haspopup="dialog">사용법</button><button id="coffee" disabled><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9h14v6q0 5-5 5H8q-5 0-5-5zM17 10h2a3 3 0 0 1 0 6h-2M6 3v2m4-3v3m4-2v2"/></svg>커피 $3 <small>준비 중</small></button>
 </nav></header>
-<main>
-<section id="intro">
-<img class="art" src="orbit.svg" alt="">
-<h1>쇼츠 하나로, 더 깊이.</h1>
-<p id="lead">쇼츠 링크를 붙여넣으면 제목으로 다음 영상을 찾아요.</p></section><form id="start">
-<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>
-<input id="url" aria-describedby="invalid" aria-label="YouTube 영상 링크" placeholder="YouTube 쇼츠 링크 붙여넣기" inputmode="url" enterkeyhint="go" spellcheck="false" autocomplete="off">
-<button class="primary">탐색 <span aria-hidden="true">→</span></button>
-</form>
-<div role="alert" id="invalid"></div>
-<dialog id="tips" aria-labelledby="tipsTitle">
-<form method="dialog"><button aria-label="닫기">×</button></form>
-<h2 id="tipsTitle">영상 탐색 방법</h2>
-<p>YouTube에서 공유 → 링크 복사를 누르고 여기에 붙여넣으세요. 일반 영상도 볼 수 있어요.</p>
-<p id="guideText">제목으로 짧은 영상을 먼저 찾아요. 검색어와 영상 길이를 바꾸거나, 결과를 눌러 그 영상에서 다시 탐색하세요.</p>
-<p>다른 링크를 붙여넣으면 영상이 바뀌어요. 이전 영상으로도 돌아갈 수 있어요.</p>
+<div class="bar">
+<button id="back" hidden>← 뒤로</button>
+<button id="home" aria-label="시작 피드">홈</button>
+<button id="shorts">짧은 영상</button><button id="longs">긴 영상</button>
+<button id="context" hidden></button>
+<span id="count"></span>
+</div>
+<div id="feedback" hidden><span id="message" role="status"></span><button id="retry" hidden>다시 시도</button><button id="edit">검색어 수정</button><a id="external" target="_blank" rel="noopener">YouTube 검색 ↗</a><button id="dismiss" aria-label="알림 닫기">×</button></div>
+<main id="feed" tabindex="0" aria-label="영상 피드. 위아래 방향키로 이동"></main>
+<div id="live" class="sr" aria-live="polite"></div>
+<template id="slide">
+<article>
+<div class="screen"></div>
+<div class="side">
+<div class="meta"><span class="source"></span><a target="_blank" rel="noopener">YouTube ↗</a></div>
+<h1></h1>
+<div class="by"></div>
+<p class="warning" role="status"></p>
+<div class="pivot">
+<div class="topic"><strong><svg viewBox="0 0 24 24"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/></svg>디깅</strong><button class="refine" title="검색어 수정"></button></div>
+<div class="actions">
+<button class="digShort"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="4"/><path d="m10 9 5 3-5 3Z"/></svg>짧은 영상</button>
+<button class="digLong"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/></svg>긴 영상</button>
+</div>
+</div>
+<div class="move"><small></small><button class="up" aria-label="이전 영상">↑</button><button class="down" aria-label="다음 영상">↓</button></div>
+<div class="queue"></div>
+</div>
+</article>
+</template>
+<dialog id="tips" aria-labelledby="heading">
+<button id="close" aria-label="닫기">×</button>
+<h2 id="heading">디깅하는 법</h2>
+<p>영상 바깥을 위로 쓸거나 스크롤하세요. ↑ ↓ 버튼이나 방향키로도 이동할 수 있어요. 플레이어 안에서는 YouTube 조작이 우선해요.</p>
+<p>디깅에서 영상 길이를 누르면 지금 보는 주제로 새 피드가 열려요. 주제를 눌러 검색어를 고치거나, 뒤로 버튼으로 이전 피드에 돌아가세요.</p>
+<p id="scope"></p>
+<p>검색 결과는 원본이나 관련 영상임을 보장하지 않아요. 짧은 영상에는 일반 영상도 포함돼요. 개인화 추천은 제공하지 않아요.</p>
 </dialog>
-<section id="explore" hidden>
-<div class="cinema" id="cinema" tabindex="-1">
-<button id="skip">영상 건너뛰고 검색하기 ↓</button>
-<div id="screen" role="region" aria-label="영상 플레이어" tabindex="-1"></div><p id="warning" role="status"></p>
-<div class="links"><button id="back" hidden>← 이전 영상</button><a id="watch" target="_blank" rel="noopener">YouTube에서 보기 ↗</a></div>
-</div>
-<div class="controls">
-<h2 tabindex="-1" id="title"></h2><p id="info" role="status"></p>
-<button id="retryMeta" hidden>제목 다시 불러오기</button>
-<form id="find"><input id="query" aria-label="검색어" enterkeyhint="search" maxlength="120" placeholder="관심 있는 주제 입력">
-<button id="go">검색</button></form>
-<div class="choices" role="group" aria-label="영상 길이별 검색"><button data-mode="short">짧은 영상</button><button data-mode="medium">중간 영상</button><button data-mode="long">긴 영상</button></div>
-<p id="notice">짧은 영상은 쇼츠 외 영상도 포함해요. 검색 결과는 관련 영상이나 원본임을 보장하지 않아요.</p>
-<p role="status" tabindex="-1" id="status"></p>
-<button id="retry" hidden>다시 검색</button>
-<button id="refine" hidden>검색어 바꾸기</button>
-<div id="results"></div>
-<button id="external">YouTube에서 검색 ↗</button>
-</div>
-</section>
-</main>
-<footer>DiggingTube · YouTube와 독립적으로 운영되는 서비스입니다.</footer>
 <script type="module" src="app.mjs"></script>
 </html>
